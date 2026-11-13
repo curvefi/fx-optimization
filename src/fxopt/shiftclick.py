@@ -137,6 +137,7 @@ def _run_trace(
         open_session["yb_mode"] = yb_mode
     if open_session.get("yb_mode") != "active_2l":
         open_session.pop("yb_arb", None)  # The YieldBasis actor choice exists only in the active 2L model.
+        open_session.pop("yb_stable_aggregator", None)  # so does its aggregator history
     if yb_cash_multiplier is not None:
         if not math.isfinite(yb_cash_multiplier) or yb_cash_multiplier <= 0.0:
             raise ValueError("yb_cash_multiplier must be finite and positive")

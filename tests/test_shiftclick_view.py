@@ -12,9 +12,11 @@ import pytest  # noqa: E402
 
 from curve_fx_sim.plotting.shiftclick_view import (  # noqa: E402
     SEC_PER_YEAR,
+    _load_embedded_yb_path,
     _make_yb_path,
     _plot_yb_axis,
     _rolling_window_growth_apr,
+    _trace_to_detailed,
 )
 
 DAY = 86400.0
@@ -64,3 +66,50 @@ def test_seven_day_spikes_do_not_set_the_axis_scale() -> None:
     anchored = anchored[np.isfinite(anchored)]
     assert lo <= min(0.0, anchored.min()) - 1.0 + 1e-9
     assert hi >= 1.0 and hi < 100.0
+
+
+def test_par_path_uses_recorded_growth_and_its_own_summary() -> None:
+    records = [
+        {"t": day*DAY, "yb_initialized": 1, "yb_growth": normal,
+         "yb_growth_par": par, "yb_par_valid": 1}
+        for day, normal, par in ((0, 1.05, 1.10), (45, 1.06, 1.20), (90, 1.07, 1.30))
+    ]
+    detailed = _trace_to_detailed(records)
+    metrics = {"yb_apy": .01, "yb_apy_par": .08, "yb_apy_par_gm30": .02, "yb_apy_par_gm60": .03}
+    normal = _load_embedded_yb_path(detailed, 2, metrics)
+    par = _load_embedded_yb_path(detailed, 2, metrics, at_par=True)
+    np.testing.assert_array_equal(normal["growth"], [1.05, 1.07])
+    np.testing.assert_array_equal(par["growth"], [1.10, 1.30])  # No rebase to a displayed row.
+    assert normal["summary"]["apy"] == .01
+    assert par["summary"]["apy"] == .08
+    assert par["summary"]["apy_gm30"] == .02 and par["summary"]["apy_gm"] == .03
+    assert par["title"] == "YB at crvUSD = 1" and not par["invalid"]
+    np.testing.assert_array_equal(detailed["yb_growth_par"], [1.10, 1.20, 1.30])
+
+
+def test_par_path_distinguishes_missing_data_from_invalid_valuation() -> None:
+    records = [{"t": day*DAY, "yb_initialized": 1, "yb_growth": 1.0} for day in (0, 30, 60, 90)]
+    assert _load_embedded_yb_path(_trace_to_detailed(records), 0, {}, at_par=True) is None
+    for row, valid in zip(records, (1, 1, 0, 0), strict=True):
+        row.update(yb_growth_par=1.0 if valid else -1, yb_par_valid=valid)
+    par = _load_embedded_yb_path(_trace_to_detailed(records), 0, {"yb_apy_par": .1}, at_par=True)
+    assert par["invalid"] and par["invalid_from"] == 60*DAY
+    np.testing.assert_array_equal(par["t"], [0, 30*DAY, 60*DAY, 90*DAY])
+    np.testing.assert_allclose(par["growth"], [1, 1, NAN, NAN], equal_nan=True)
+    assert par["summary"]["apy"] is None  # Do not show a partial pre-failure return as the whole run.
+    # A failed run keeps a valid row after an earlier preview gap; the failure dates from the trailing bad rows.
+    for row, valid, growth in zip(records, (1, 0, 1, 0), (1.0, -1.0, 1.02, -1.0), strict=True):
+        row.update(yb_growth_par=growth, yb_par_valid=valid)
+    par = _load_embedded_yb_path(_trace_to_detailed(records), 0, {"yb_par_valid": 0}, at_par=True)
+    assert par["invalid"] and par["invalid_from"] == 90*DAY
+    np.testing.assert_allclose(par["growth"], [1, NAN, 1.02, NAN], equal_nan=True)
+
+
+def test_par_path_keeps_a_valid_run_through_a_transient_preview_gap() -> None:
+    records = [{"t": day*DAY, "yb_initialized": 1, "yb_growth": 1.0, "yb_growth_par": par, "yb_par_valid": valid}
+               for day, par, valid in ((0, 1.0, 1), (30, -1.0, 0), (60, 1.02, 1))]
+    metrics = {"yb_apy_par": .1, "yb_apy_par_gm30": .05, "yb_par_valid": 1}
+    par = _load_embedded_yb_path(_trace_to_detailed(records), 0, metrics, at_par=True)
+    assert not par["invalid"] and par["invalid_from"] is None
+    np.testing.assert_allclose(par["growth"], [1.0, NAN, 1.02], equal_nan=True)
+    assert par["summary"]["apy"] == .1 and par["summary"]["apy_gm30"] == .05

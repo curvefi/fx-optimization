@@ -4,6 +4,7 @@ from pathlib import Path
 from datetime import datetime, timezone
 import json
 import platform
+import re
 import shutil
 import subprocess
 import sys
@@ -360,7 +361,8 @@ def worker_command(
 
 
 @main.command("heatmap")
-@click.argument("run_dir", type=click.Path(exists=True, file_okay=False, path_type=Path))
+@click.argument("run_dirs", nargs=-1, required=True,
+                type=click.Path(exists=True, file_okay=False, path_type=Path))
 @click.option("--x", "x_axis")
 @click.option("--y", "y_axis")
 @click.option("--log-axis", "log_axes", multiple=True,
@@ -391,10 +393,12 @@ def worker_command(
               help="Use this local evaluator for Shift-click only; grid and right-click stay unchanged.")
 @click.option("--shiftclick-exclude-utc-day", type=click.DateTime(formats=["%Y-%m-%d"]),
               help="Skip this UTC day in Shift-click replay only (YYYY-MM-DD).")
-@click.option("--freeze-colorbar/--no-freeze-colorbar", default=False, show_default=True,
-              help="Keep colorbar limits fixed across all slider slices.")
+@click.option("--freeze-colorbar/--no-freeze-colorbar", default=None,
+              help="Keep colorbar limits fixed across all slider slices (default: on for several runs).")
+@click.option("--slices", help="Show only these 0-based indices of the last grid axis (the policy slices), in this "
+              "order: comma-separated, or a JSON file holding a list.")
 def heatmap_command(
-    run_dir: Path, x_axis: str | None, y_axis: str | None,
+    run_dirs: tuple[Path, ...], x_axis: str | None, y_axis: str | None,
     log_axes: tuple[str, ...], columns: int, metrics: tuple[str, ...],
     max_price_diff_bps: float,
     slippage_bps: float | None,
@@ -403,18 +407,26 @@ def heatmap_command(
     shiftclick_yb_cash_multiplier: float,
     output: Path | None, show: bool,
     shiftclick_evaluator: Path | None, shiftclick_exclude_utc_day: datetime | None,
-    freeze_colorbar: bool,
+    freeze_colorbar: bool | None,
+    slices: str | None,
 ) -> None:
-    """Open the interactive filtered heatmap explorer."""
+    """Open the interactive filtered heatmap explorer; several runs of one grid get a `run` slider."""
     explorer = None
     try:
         from .explorer import open_fxopt_explorer
+        chosen = None
+        if slices is not None:  # comma-separated indices, else a JSON file with a non-empty list of indices
+            items = ([int(item) for item in slices.split(",")] if re.fullmatch(r"\s*\d+(\s*,\s*\d+)*\s*", slices)
+                     else json.loads(Path(slices).read_text()))
+            if not isinstance(items, list) or not items or any(type(item) is not int for item in items):
+                raise ValueError("--slices needs comma-separated indices or a JSON file with a non-empty list of integers")
+            chosen = tuple(items)
         excluded = None
         if shiftclick_exclude_utc_day is not None:
             start = int(shiftclick_exclude_utc_day.replace(tzinfo=timezone.utc).timestamp())
             excluded = [[start, start + 86400]]
         explorer = open_fxopt_explorer(
-            run_dir, metrics=metrics, x_axis=x_axis, y_axis=y_axis,
+            run_dirs, metrics=metrics, x_axis=x_axis, y_axis=y_axis,
             log_axes=log_axes, columns=columns,
             max_price_diff_bps=max_price_diff_bps,
             slippage_bps=slippage_bps,
@@ -424,6 +436,7 @@ def heatmap_command(
             shiftclick_evaluator=shiftclick_evaluator,
             shiftclick_excluded_time_ranges=excluded,
             freeze_colorbar=freeze_colorbar,
+            slices=chosen,
         )
         if output is not None:
             image, state = explorer.save(output)

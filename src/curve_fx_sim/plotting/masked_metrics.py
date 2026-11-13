@@ -27,6 +27,11 @@ def masked_metric_source(name: str, available: Collection[str]) -> str | None:
     return source if source in available else None
 
 
+def masked_metric_validity_source(source: str) -> str | None:
+    """The validity flag a masked metric requires: crvUSD-at-par YB metrics need ``yb_par_valid == 1``."""
+    return "yb_par_valid" if source.startswith(("yb_apy_par", "yb_final_growth_par")) else None
+
+
 def is_masked_metric(name: str, available: Collection[str]) -> bool:
     return masked_metric_source(name, available) is not None
 
@@ -61,4 +66,5 @@ __all__ = [
     "masked_metric_slippage_sources",
     "masked_metric_source",
     "masked_metric_uses_slippage",
+    "masked_metric_validity_source",
 ]

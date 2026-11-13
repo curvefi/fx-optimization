@@ -109,6 +109,8 @@ def _axis_name_and_labels(name: str, values: Sequence[float]) -> tuple[str, tupl
 def _format_slider_value(name: str, value: float) -> str:
     key = name.lower()
     leaf = key.rsplit(".", 1)[-1]
+    if leaf == "slice":  # a stored slice index under --slices
+        return f"{int(value)}"
     if "fee_bps" in leaf:
         return f"{value:.1f} bps"
     if leaf in {"reserved_profit_fraction", "admin_fee"}:
@@ -295,8 +297,8 @@ def _metric_scale_info(metric: str) -> tuple[float, str]:
 
 
 def _slider_index_label(position: int, total: int) -> str:
-    """1-based lattice position of a 0-based slider index, as the CLI/GUI tables print it."""
-    return f"{position + 1}/{total}"
+    """0-based slider index over the last index, as the rankings and legends number slices."""
+    return f"{position}/{total - 1}"
 
 
 def _finite_max(dataset: HeatmapDataset, metric: str, scale: float = 1.0) -> float | None:
@@ -551,7 +553,7 @@ class HeatmapExplorer:
         return control_ax, text, y - (_CONTROLS_SLIDER_ROW + (_CONTROLS_VALUE_LINE if value_below else 0.0)) * unit
 
     def _add_slider_index(self, control_ax: Any, position: int, total: int) -> Any:
-        """Small 1-based "i/N" lattice index left of a dimension slider bar, clear of the handle and value."""
+        """Small 0-based "i/last" index left of a dimension slider bar, clear of the handle and value."""
         _, bottom, _, height = control_ax.get_position().bounds
         return self.fig_controls.text(
             _CONTROLS_SLIDER_LEFT - 0.04, bottom + height / 2, _slider_index_label(position, total),

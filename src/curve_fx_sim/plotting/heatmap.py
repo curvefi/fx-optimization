@@ -18,6 +18,7 @@ from .masked_metrics import (
     masked_metric_slippage_source,
     masked_metric_source,
     masked_metric_uses_slippage,
+    masked_metric_validity_source,
 )
 
 def atomic_write_json(path: Path, value: object) -> Path:
@@ -258,6 +259,11 @@ class HeatmapDataset:
             )
         values = np.array(self.metrics[source][selection], dtype=float, copy=True)
         values[~np.asarray(self.valid[selection], dtype=bool)] = np.nan
+        validity = masked_metric_validity_source(source)
+        if validity is not None:  # an invalid crvUSD-at-par mark exports -1, not a -100 % return
+            if validity not in self.metrics:
+                raise HeatmapValidationError(f"masked metric {name!r} requires {validity!r} in the evaluation table")
+            values[np.asarray(self.metrics[validity][selection], dtype=float) != 1.0] = np.nan
         if mask.max_price_diff_bps is not None:
             pdiff = next(
                 (

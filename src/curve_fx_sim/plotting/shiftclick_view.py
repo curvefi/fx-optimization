@@ -1,7 +1,7 @@
 """Multi-panel Shift-click view for raw evaluator traces.
 
 The view contains stacked shared-x panels for prices, rolling 60d annualized LP
-net APY with GM floor shading, YB releverage APY and balance sheet, pool skew
+net APY with GM floor shading, par and original YB releverage APY, balance sheet, pool skew
 with binned pool fee, and 1% TVL slippage over a datetime axis. Input is the
 raw evaluator JSON trace produced by Shift-click.
 """
@@ -55,6 +55,8 @@ def _trace_to_detailed(records: Sequence[Mapping[str, Any]]) -> dict[str, np.nda
         "donation_apy": _series(records, "donation_apy", 0.0),
         "yb_initialized": _series(records, "yb_initialized", 0.0),
         "yb_growth": _series(records, "yb_growth", float("nan")),
+        "yb_growth_par": _series(records, "yb_growth_par", float("nan")),
+        "yb_par_valid": _series(records, "yb_par_valid", float("nan")),
         "yb_fee": _series(records, "yb_fee", float("nan")),
         "yb_releverage_trades": _series(records, "yb_releverage_trades", 0.0),
         "yb_stable_balance": _series(records, "yb_stable_balance", float("nan")),
@@ -177,27 +179,56 @@ def _make_yb_path(
     }
 
 
-def _load_embedded_yb_path(detailed: Mapping[str, np.ndarray], max_points: int, metrics: Mapping[str, float]) -> dict[str, Any] | None:
+def _load_embedded_yb_path(
+    detailed: Mapping[str, np.ndarray], max_points: int, metrics: Mapping[str, float], *, at_par: bool = False,
+) -> dict[str, Any] | None:
     initialized = detailed.get("yb_initialized")
-    growth = detailed.get("yb_growth")
+    growth = detailed.get("yb_growth_par" if at_par else "yb_growth")
     if initialized is None or growth is None:
         return None
-    mask = (initialized > 0.5) & np.isfinite(growth)
+    mask = initialized > 0.5
+    validity = detailed.get("yb_par_valid")
+    if at_par:
+        if validity is None or not np.any(mask & np.isfinite(validity) & (validity >= 0)):
+            return None
+    else:
+        mask &= np.isfinite(growth)
     if not np.any(mask):
         return None
     t = detailed["timestamps"][mask]
     growth = growth[mask]
+    invalid_from = None
+    invalid = False
+    if at_par:
+        valid = (validity[mask] > 0.5) & np.isfinite(growth) & (growth > 0)
+        # A run's par failure latches at an hourly mark, so every later row is invalid; an earlier bad row is a
+        # preview between marks and shows as a gap. invalid_from is the start of the trailing invalid rows, not the exact
+        # failure time (an invalid preview can precede it). Without a run-level flag, a trailing bad row marks a failure.
+        kept = np.flatnonzero(valid)
+        tail = len(valid) - (int(kept[-1]) + 1 if len(kept) else 0)
+        flag = metrics.get("yb_par_valid")
+        invalid = flag == 0 or (flag != 1 and tail > 0)
+        if invalid and tail:
+            invalid_from = float(t[len(valid) - tail])
+        # Keep failed timestamps as gaps; never truncate or rebase after a failure.
+        growth = np.where(valid, growth, np.nan)
     fees = detailed.get("yb_fee")
     trades = detailed.get("yb_releverage_trades")
     finite_fees = fees[mask][np.isfinite(fees[mask])] if fees is not None else []
+    prefix = "yb_apy_par" if at_par else "yb_apy"
     summary = {
         "fee": float(finite_fees[-1]) if len(finite_fees) else None,
-        "apy": metrics.get("yb_apy", np.nan),
-        "apy_gm": metrics.get(f"yb_apy_gm{ROLLING_APY_WINDOW_DAYS}", np.nan),
-        "apy_gm30": metrics.get("yb_apy_gm30", np.nan),
+        "apy": metrics.get(prefix, np.nan),
+        "apy_gm": metrics.get(f"{prefix}_gm{ROLLING_APY_WINDOW_DAYS}", np.nan),
+        "apy_gm30": metrics.get(f"{prefix}_gm30", np.nan),
         "n_releverage_trades": int(trades[mask][-1]) if trades is not None else None,
     }
-    return _make_yb_path(t, growth, summary, "pool trace", max_points)
+    if at_par and invalid:
+        summary.update(apy=None, apy_gm=np.nan, apy_gm30=np.nan)
+    path = _make_yb_path(t, growth, summary, "pool trace", max_points)
+    if path is not None and at_par:
+        path.update(title="YB at crvUSD = 1", invalid=invalid, invalid_from=invalid_from)
+    return path
 
 
 def _load_embedded_yb_balance_path(detailed: Mapping[str, np.ndarray], max_points: int) -> dict[str, Any] | None:
@@ -306,7 +337,13 @@ def _plot_yb_axis(ax, yb_path):
     if isinstance(trades, (int, float)):
         title_parts.append(f"trades={int(trades)}")
     if title_parts:
-        ax.set_title(f"YB releverage [{source}]: " + ", ".join(title_parts), fontsize=10)
+        ax.set_title(f"{yb_path.get('title', 'YB releverage')} [{source}]: " + ", ".join(title_parts), fontsize=10)
+    if yb_path.get("invalid"):
+        ax.text(0.99, 0.03, "Par valuation invalid; full-run par metrics unavailable",
+                transform=ax.transAxes, ha="right", va="bottom", color="firebrick", fontsize=9)
+        if yb_path.get("invalid_from") is not None:
+            ax.axvspan(datetime.fromtimestamp(yb_path["invalid_from"], timezone.utc),
+                       yb_dates[-1], color="red", alpha=0.08)
 
 
 def _plot_yb_balance_axis(ax, balance_path):
@@ -530,8 +567,9 @@ def render_shiftclick_figure(
     dates = [datetime.fromtimestamp(t, timezone.utc) for t in timestamps]
 
     yb_path = _load_embedded_yb_path(detailed, max_points, metrics)
+    yb_par_path = _load_embedded_yb_path(detailed, max_points, metrics, at_par=True)
     yb_balance_path = _load_embedded_yb_balance_path(detailed, max_points)
-    panel_count = 3 + int(yb_balance_path is not None) + int(yb_path is not None) + int(
+    panel_count = 3 + int(yb_balance_path is not None) + 2 * int(yb_path is not None) + int(
         have_slippage_panel
     )
     fig, panel_array = plt.subplots(
@@ -542,8 +580,14 @@ def render_shiftclick_figure(
         squeeze=False,
     )
     panels = list(panel_array[:, 0])
-    ax1, ax_apy, ax2 = panels[:3]
-    panel_index = 3
+    ax1, ax_apy = panels[:2]
+    panel_index = 2
+    ax_yb_par = None
+    if yb_path is not None:
+        ax_yb_par = panels[panel_index]
+        panel_index += 1
+    ax2 = panels[panel_index]
+    panel_index += 1
     ax_yb_balance = None
     if yb_balance_path is not None:
         ax_yb_balance = panels[panel_index]
@@ -597,6 +641,13 @@ def render_shiftclick_figure(
     ax_apy_growth.legend(loc="upper center")
 
     if yb_path is not None:
+        if yb_par_path is not None:
+            _plot_yb_axis(ax_yb_par, yb_par_path)
+        else:
+            ax_yb_par.set_title("YB at crvUSD = 1", fontsize=10)
+            ax_yb_par.text(0.5, 0.5, "Par growth is unavailable in this trace. Replay with the par-metric evaluator.",
+                           transform=ax_yb_par.transAxes, ha="center", va="center")
+            ax_yb_par.set_ylabel("YB at par")
         _plot_yb_axis(ax2, yb_path)
         if ax_yb_balance is not None:
             _plot_yb_balance_axis(ax_yb_balance, yb_balance_path)

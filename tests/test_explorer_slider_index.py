@@ -1,4 +1,4 @@
-"""Dimension slider behavior of the heatmap explorer: 1-based index label and colorbar limits."""
+"""Dimension slider behavior of the heatmap explorer: 0-based index label and colorbar limits."""
 
 from __future__ import annotations
 
@@ -66,7 +66,7 @@ def test_frozen_colorbar_spans_all_slices_and_tracks_mask_thresholds() -> None:
         plt.close("all")
 
 
-def test_dimension_slider_index_is_one_based_and_separate_from_value_label() -> None:
+def test_dimension_slider_index_is_zero_based_and_separate_from_value_label() -> None:
     axes = (
         HeatmapAxis(("A",), (1.0, 2.0)),
         HeatmapAxis(("B",), (10.0, 20.0, 30.0)),
@@ -83,13 +83,13 @@ def test_dimension_slider_index_is_one_based_and_separate_from_value_label() -> 
         index_text = explorer._slider_index_texts["C"]
         value_text = explorer._slider_value_texts["C"]
         start = explorer.state.slider_indices["C"]
-        assert index_text.get_text() == f"{start + 1}/4"
+        assert index_text.get_text() == f"{start}/3"
         assert value_text.get_text() == explorer._axis_views["C"].labels[start]
 
         slider = dict(explorer.sliders)["C"]
         slider.set_val(3)
         assert explorer.state.slider_indices["C"] == 3
-        assert index_text.get_text() == "4/4"
+        assert index_text.get_text() == "3/3"
         assert value_text.get_text() == explorer._axis_views["C"].labels[3]
 
         # The index sits left of the bar, so it never overlaps the handle or the value label.

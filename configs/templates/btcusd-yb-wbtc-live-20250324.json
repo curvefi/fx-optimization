@@ -1,0 +1,39 @@
+{
+  "pools": [
+    {
+      "tag": "btcusd_yb_wbtc_live_start20250324",
+      "pool": {
+        "initial_liquidity": [
+          "34819959000000000000000000",
+          "404495210989457787587"
+        ],
+        "A": "50000",
+        "gamma": "100000000000000",
+        "mid_fee": "130000000",
+        "out_fee": "130000000",
+        "fee_gamma": "30000000000000000",
+        "adjustment_step_min": "100000000",
+        "adjustment_step_max": "5000000000000000",
+        "ma_time": "865",
+        "reserved_profit_fraction": "3000000000",
+        "admin_fee": "0",
+        "policy": {
+          "kind": "none"
+        },
+        "initial_price": "86082500000000000000000",
+        "start_timestamp": "1742774395",
+        "donation_apy": "0.05",
+        "donation_frequency": "86400",
+        "donation_duration": "604800",
+        "initial_donation_days": "0",
+        "donation_coins_ratio": "0",
+        "donation_shares_max_ratio": "0.1"
+      },
+      "costs": {
+        "arb_fee_bps": 0,
+        "gas_coin0": 0,
+        "entry_edge_bps": 1.5
+      }
+    }
+  ]
+}

@@ -23,7 +23,7 @@ curve-fx-sim/
 ```
 
 **1. Fetch the tapes and the precomputed runs (Git LFS), then open the 100-slice heatmap.**
-No evaluator is needed to browse. The `top_slice` slider (with its `i/N` index)
+No evaluator is needed to browse. The `top_slice` slider (with its 0-based `i/last` index)
 scrolls the 100 slices; `--freeze-colorbar` keeps the color limits fixed across
 them.
 
@@ -69,7 +69,7 @@ cd ../curve-fx-optimization
 cell to replay it with YieldBasis (`active_2l`, cash x3) and plot price, fees,
 price_scale and YB growth; right-click replays it with YieldBasis off. From the
 shell, by ordinal (`(don * 128 + rpf) * 100 + slice` for top100; 637315 is the
-seed, slice 16):
+seed, slice 15):
 
 ```sh
 uv run fxopt shiftclick runs/top100-128x128-don01to35-rpf20to50-1638400-20261019 \
