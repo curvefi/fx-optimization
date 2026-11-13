@@ -128,10 +128,35 @@ uv sync --frozen --group dev
 
 Selected candles, block tapes, and oracle feeds live in the local, Git-ignored
 [`data/`](data/README.md) beside small provenance manifests; only the legacy
-`candles.xz` archives are tracked, under Git LFS. Experiment
+`candles.xz` archives, the keeper grids' ETH inputs and the finalist sources are
+tracked, under Git LFS. Experiment
 TOMLs use relative paths into this collection or the sibling data workbench.
 Each selected input is checked against its adjacent `dataset.json`, and the
 dataset revision and checksums are recorded in `run.json`.
+
+### Finalist inputs (WETH, cbBTC and WBTC pools in crvUSD)
+
+The inputs of the 2026-11-13 finalist runs are rebuilt from compressed sources in
+Git LFS (about 0.7 GB beside the tracked ETH reports), offline, in about ten
+seconds; `data/market/finalist-inputs.json` lists every source and output with its
+SHA-256 and provenance:
+
+```sh
+git lfs pull --include="data/market/**"
+uv run python scripts/data/rebuild_finalist_inputs.py
+```
+
+| Pool | Block tape (`data/market/binance/spot/blocks-20250324-d25-20261109/`) | Report feed (`data/market/pyth/`) | Template (`configs/templates/`) |
+| --- | --- | --- | --- |
+| WETH | `eth-d22-blocks-20250324-20261109.npz` | `ethusd-20261109/reports-20250324-20261109.npz` | `ethusd-yb-weth-live-20250324.json` |
+| cbBTC | `btc-d22-blocks-20250324-20261109.npz` | `btcusd-20261109/reports-20250324-20261109.npz` | `btcusd-yb-wbtc-live-20250324.json` |
+| WBTC | `wbtc-d22-blocks-20250324-20261109.npz` | `derived-wbtc-20261113/curve-exact-full/c839d/reports.npz` | `btcusd-yb-wbtc-live-20250324.json` |
+
+A block tape has one row per 12 s slot: the asset in USDC from Binance trades,
+the price at which the arbitrageur and the YieldBasis actor trade (in crvUSD),
+and the crvUSD aggregator the fees and the YieldBasis book read. The WBTC feed is
+the BTC reports with the WBTC/BTC rate of Curve pool 0x839d. The script checks
+every output's SHA-256; its arrays equal those of the inputs the finalist runs read.
 
 Acquisition, packing and historical onchain fitting and plotting stay in the
 sibling [`../data/`](../data/README.md) workbench, with their own dependencies.

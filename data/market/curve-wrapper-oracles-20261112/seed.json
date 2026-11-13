@@ -1,0 +1,8 @@
+{
+  "pool": "0x839d6bdedff886404a6d7a788ef241e4e28f4802",
+  "block": 22113033,
+  "ts": 1742774387,
+  "price_oracle_wei": "998700805240206973",
+  "last_price_wei": "998700805240206974",
+  "note": "price_oracle(0) and last_price(0) at the last block at or before the first report time less 12 s"
+}

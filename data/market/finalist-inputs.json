@@ -1,0 +1,78 @@
+{
+  "sources": {
+    "data/market/pyth/ethusd/reports-20250324-20261001.npz": {
+      "bytes": 340192720,
+      "sha256": "62afd56011bfee124395834d82cba6e7a19b93cb65099e66660f38fa8ddadc50"
+    },
+    "data/market/pyth/ethusd-20261109/tail-20261001-20261109.npz": {
+      "bytes": 21679663,
+      "sha256": "64d60fe9b3ea9c29a26bd829a893eae65d3fbdc97eb21abd0a659e0037d7bb90"
+    },
+    "data/market/pyth/btcusd-20261109/reports-20250324-20261109.npz": {
+      "bytes": 341055266,
+      "sha256": "ee21fd60967f5c78d06a7b39d266636d39b3b343cb16492c214be7b61ddb7dd9"
+    },
+    "data/market/primitives-d25-20250324-20261109/eth-usdc.npz": {
+      "bytes": 156931976,
+      "sha256": "62329af7144d8878d00634e10c0c002f777dcb971fe74a3a3ed38f449604f820"
+    },
+    "data/market/primitives-d25-20250324-20261109/btc-usdc.npz": {
+      "bytes": 155476450,
+      "sha256": "8878bc64e5dfdb76fb8417e2070865e2f7969a81c2f43631756e2be126dc5035"
+    },
+    "data/market/primitives-d25-20250324-20261109/crvusd.npz": {
+      "bytes": 4315367,
+      "sha256": "341cc9305959b9914c58383b5bd32fcd4a8cc516a72f4d550b6d4a7178712a55"
+    },
+    "data/market/primitives-d25-20250324-20261109/wbtc-factor.npz": {
+      "bytes": 2351244,
+      "sha256": "2cfa03f09809d46c0f8e54a729cd8b3086fbfb6544c919d9bc0251a464c89120"
+    },
+    "data/market/curve-wrapper-oracles-20261112/cbbtc_wbtc_839d.npz": {
+      "bytes": 587114,
+      "sha256": "d5a0dcafc9fc0e9c5b75efe56432fa7154cadc05285b22c0abae8a88d4e63b9f"
+    },
+    "data/market/curve-wrapper-oracles-20261112/seed.json": {
+      "bytes": 296,
+      "sha256": "7d383190d9ebb7f9f1e700ad0dd9af896cf4d8711a0ea5cdea8e1320769f51e7"
+    },
+    "data/market/pyth/btcusd-20261109/dataset.json": {
+      "bytes": 546,
+      "sha256": "d2b99ff53b3df115f58f1acddfee0d69dacfb25bd4dc80d5d81029e82eda3497"
+    }
+  },
+  "outputs": {
+    "data/market/pyth/ethusd-20261109/reports-20250324-20261109.npz": {
+      "bytes": 822484748,
+      "sha256": "d8b13766542c4ad25a5eca8904d48ed3e8d021882f853e25415e06287835c8a5"
+    },
+    "data/market/pyth/derived-wbtc-20261113/curve-exact-full/c839d/reports.npz": {
+      "bytes": 891029360,
+      "sha256": "8a3836ae17a698cffd93602d8808f8fef699d1754d5ce518cb8eb6f916570f13"
+    },
+    "data/market/binance/spot/blocks-20250324-d25-20261109/eth-d22-blocks-20250324-20261109.npz": {
+      "bytes": 411266828,
+      "sha256": "3e969a7469b6ef45f1a8dd3e00b3fa67b5196c24ac1469a9e380cc54b72d80d7"
+    },
+    "data/market/binance/spot/blocks-20250324-d25-20261109/btc-d22-blocks-20250324-20261109.npz": {
+      "bytes": 411266828,
+      "sha256": "8e72396a794ee6278a808e23cee5b7f91eab3649122d1d4bf3248cbb111bfc14"
+    },
+    "data/market/binance/spot/blocks-20250324-d25-20261109/wbtc-d22-blocks-20250324-20261109.npz": {
+      "bytes": 411266828,
+      "sha256": "4a95be2c5fde372ae7380fbcf68c1e0995d3fe7f07ced45f3758c7c8ecf0d816"
+    }
+  },
+  "provenance": {
+    "data/market/pyth/ethusd/reports-20250324-20261001.npz": "Pyth Pro Crypto.ETH/USD reports, integer seconds, to 2026-10-01 (tracked since 2026-10-19)",
+    "data/market/pyth/ethusd-20261109/tail-20261001-20261109.npz": "the same feed after the last report of the file above, to 2026-11-09 (fixed_rate@1000ms)",
+    "data/market/pyth/btcusd-20261109/reports-20250324-20261109.npz": "Pyth Pro Crypto.BTC/USD reports, integer seconds, 2025-03-24 to 2026-11-09",
+    "data/market/primitives-d25-20250324-20261109/eth-usdc.npz": "ETH in USDC per 12 s slot: Binance ETH/USDT last trade strictly before slot + 0..4 s times the 60 s mean of 1 / USDCUSDT; volume as ETH/USDT",
+    "data/market/primitives-d25-20250324-20261109/btc-usdc.npz": "BTC in USDC, built as eth-usdc.npz",
+    "data/market/primitives-d25-20250324-20261109/crvusd.npz": "per slot: q, the Curve crvUSD/USDC rate (last 2-minute sample before the slot), and the YieldBasis crvUSD aggregator as the harness rate oracle reads it (live price, the cache other writers left, its time, the 4 h rule)",
+    "data/market/primitives-d25-20250324-20261109/wbtc-factor.npz": "per slot: the Binance WBTC/BTC factor (BTC per WBTC), the median of the last five non-empty minute medians of one-second observations",
+    "data/market/curve-wrapper-oracles-20261112/cbbtc_wbtc_839d.npz": "Curve pool 0x839d (cbBTC/WBTC) state at the end of each block with an event: price_oracle(0), last_price(0), get_p(0), balances",
+    "data/market/curve-wrapper-oracles-20261112/seed.json": "the pool's price_oracle(0) and last_price(0) at block 22113033, before the first report",
+    "checks": "The rebuilt arrays equal those of the inputs the 2026-11-13 finalist runs read; a replay of each pool's finalist point on them gives the same metrics."
+  }
+}

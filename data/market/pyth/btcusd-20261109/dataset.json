@@ -1,0 +1,16 @@
+{
+  "format": "fxopt-dataset-v1",
+  "dataset_id": "pyth-btcusd-whole-second-20261109",
+  "revision": "20261109",
+  "files": {
+    "reports-20250324-20261109.npz": {
+      "bytes": 341055266,
+      "sha256": "ee21fd60967f5c78d06a7b39d266636d39b3b343cb16492c214be7b61ddb7dd9"
+    }
+  },
+  "provenance": {
+    "source": "Pyth Pro Crypto.BTC/USD history: the 200 ms channel to 2026-10-01, then fixed_rate@1000ms",
+    "timestamp": "original Pyth publication time, Unix seconds",
+    "sampling": "actual integer-second quotes; no interpolation"
+  }
+}

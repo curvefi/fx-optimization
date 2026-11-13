@@ -29,5 +29,7 @@ configs/autoresearch/*
 !configs/autoresearch/clean-live-2x2-ema-relax-128x128-65536-20261019.toml
 .DS_Store
 # Keep local datasets and provenance untracked; the keeper grids' ETH tapes under data/market/binance/spot/blocks and
-# data/market/pyth/ethusd are force-added (Git LFS). Existing tracked files are unaffected.
+# data/market/pyth/ethusd, and the finalist sources listed in data/market/finalist-inputs.json, are force-added (Git LFS).
+# scripts/data/rebuild_finalist_inputs.py writes the finalist inputs from those sources, untracked. Existing tracked files
+# are unaffected.
 /data/
