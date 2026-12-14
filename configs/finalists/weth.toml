@@ -1,0 +1,72 @@
+# The middle cell (ordinal 4) is the finalist. RPF is constant per candidate.
+[run]
+id = "weth-finalist"
+evaluator = "../../../curve-fx-arb-harness/build/report_lean/arb_evaluator_f64"
+template = "../templates/ethusd-yb-weth-live-20250324.json"
+workers = 3
+batch_size = 9
+metric_fields = [
+    "apy_net", "apy_net_robust_90d", "avg_imbalance", "avg_rel_price_diff",
+    "max_7d_rel_price_diff", "max_rel_price_diff", "final_rel_price_diff", "early_stop_ts",
+    "yb_apy", "yb_apy_gm", "yb_apy_gm30", "yb_apy_gm60", "yb_apy_gm90",
+    "yb_apy_par", "yb_apy_par_gm30", "yb_apy_par_gm60", "yb_apy_par_gm90", "yb_par_valid",
+    "yb_external_growth_eth", "yb_exposure_return", "yb_releverage_trades", "yb_touch_fires",
+    "vp", "lp_xcp_profit", "vp_growth_apy", "donation_burn_apy", "fee_xcp_apy",
+    "xcp_growth_apy", "xcp_apy_gm30", "xcp_apy_gm60", "xcp_apy_gm90", "net_step_cost_apy",
+    "trades", "trades_per_year", "n_rebalances", "total_notional_coin0", "tw_avg_pool_fee",
+    "arb_pnl_coin0", "arb_offered_report_trades", "arb_withheld_report_trades", "lp_fee_coin0",
+]
+
+[scenario]
+id = "ethusd-blocks"
+block_tape = "../../data/market/binance/spot/blocks-20250324-d25-20261109/eth-d22-blocks-20250324-20261109.npz"
+price_feed = "../../data/market/pyth/ethusd-20261109/reports-20250324-20261109.npz"
+yb_mode = "active_2l"
+
+[session]
+event_mode = "block"
+event_cursor = "fast_skip"
+start_time = 1742774400
+end_time = 1794182387
+arb_settle_offset_s = 1
+dustswap_freq_s = 3600
+yb_cash_multiplier = 3
+yb_execution_bps = 5
+yb_min_net_profit_coin0 = 1
+yb_self_touch = true
+yb_releverage_fee = 0.014
+early_stop_max_7d_rel_price_diff = 0.30
+
+[compiled_policy]
+id = "report_lean"
+header = "../../../twocrypto-cpp/include/pools/twocrypto_fx/policies/report_lean.hpp"
+parameter_names = [
+    "base_fee", "capture", "fallback_fee", "relax_time_s", "fast_half_life_s",
+    "slow_half_life_s", "trend_gate", "step_cap", "report_lifetime_s",
+]
+
+[candidate.defaults]
+policy_params = [0.006, 0.8, 0.02, 90, 5400, 10800, 0.0075, 0.005, 5400]
+
+[candidate.defaults.pool]
+adjustment_step_max = 0.005
+ma_time = 865
+initial_donation_days = 0
+donation_frequency = 86400
+donation_coins_ratio = 0.5
+donation_shares_max_ratio = 0.1
+
+[candidate.defaults.pool.costs]
+entry_edge_bps = 1.5
+arb_fee_bps = 0
+gas_coin0 = 0
+report_coin0 = 0
+
+[candidate.defaults.pool.run]
+arb_report_offset = 2003  # Full menu. Use 3002 for the fresh menu.
+arb_report_rate = 1
+keeper_report = 3
+
+[candidate.axes]
+"pool.donation_apy" = [0.0089, 0.0090, 0.0091]
+"pool.reserved_profit_fraction" = [0.4275, 0.4300, 0.4325]

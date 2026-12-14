@@ -61,12 +61,9 @@ Do not borrow manifests, commands, YB modes, or result schemas from
 authority for a run; the source TOML under ignored `configs/autoresearch/` is
 only a convenient recipe.
 
-`fxopt` has no optimizer surface; use the registered-grid runner for exhaustive
-work. The one Nevergrad tool, `scripts/nevergrad_12x12_cluster.py`, polishes a
-single slice of a completed grid inside a small donation × RPF window (see the
-README for it and for the report_lean keeper grids of `scripts/yb_lean_study.py`).
-Do not add optimizer state or an ask/tell loop merely to complete an ordinary
-grid campaign.
+Use the registered-grid runner for exhaustive search. For a local
+donation × RPF grid, start from `configs/finalists/`. Each candidate
+holds its reserved profit fraction fixed throughout the run.
 
 Use a workbench layout like:
 

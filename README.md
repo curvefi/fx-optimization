@@ -11,124 +11,93 @@
 The iterative stable-plateau research process is documented in
 [`workflow.md`](workflow.md).
 
-## Quick start: the report_lean keeper grids
+## Run a finalist grid
 
-The three repositories sit side by side in one workspace, under these directory
-names (configs and runs refer to `../../../curve-fx-arb-harness` and
-`../../../twocrypto-cpp`):
-
-```text
-curve-fx-sim/
-  twocrypto-cpp/  curve-fx-arb-harness/  curve-fx-optimization/
-```
-
-**1. Fetch the tapes and the precomputed runs (Git LFS), then open the 100-slice heatmap.**
-No evaluator is needed to browse. The `top_slice` slider (with its 0-based `i/last` index)
-scrolls the 100 slices; `--freeze-colorbar` keeps the color limits fixed across
-them.
+Use the three sibling checkout names shown above. From `curve-fx-optimization/`,
+build the pool headers and the report evaluator, then rebuild the tapes locally.
 
 ```sh
-cd curve-fx-sim/curve-fx-optimization
-git lfs install
-git lfs pull --include="data/market/binance/**,data/market/pyth/**,runs/**"
+git lfs pull --include="data/market/**"
 uv sync --frozen --group dev
-
-# pool ledger, price tracking and masked YB yields (4 x 4)
-bash scripts/heatmap-pool-yb.sh \
-  configs/autoresearch/top100-128x128-don01to35-rpf20to50-1638400-20261019.toml \
-  runs/top100-128x128-don01to35-rpf20to50-1638400-20261019 --freeze-colorbar
-# the four masked YB panels only (raw, gm30, gm60, gm90)
-bash scripts/hm-yb.sh \
-  configs/autoresearch/top100-128x128-don01to35-rpf20to50-1638400-20261019.toml \
-  runs/top100-128x128-don01to35-rpf20to50-1638400-20261019
-```
-
-The same works for `nevergrad-top13-128x128-don01to35-rpf20to50-212992-20261019`
-and `clean-live-2x2-ema-relax-128x128-65536-20261019`. Both launchers open a run
-that is present; only a missing run would start `fxopt run` on the cluster.
-
-**2. Build the evaluator once** (C++17, CMake, Boost with JSON, MiniZip; see the
-harness README). Shift-click and local runs use exactly this path:
-
-```sh
 cd ../twocrypto-cpp
-cmake -S . -B build/release -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$PWD/_install" \
-  -DTWOCRYPTO_POOL_BUILD_TESTS=OFF -DTWOCRYPTO_POOL_BUILD_BENCHMARKS=OFF
-cmake --build build/release --target install
+cmake -S . -B build/release -DCMAKE_BUILD_TYPE=Release
+cmake --install build/release --prefix "$PWD/_install"
 
 cd ../curve-fx-arb-harness
-cmake -S . -B build/report-lean-live-20261019 -DCMAKE_BUILD_TYPE=Release \
+cmake -S . -B build/report_lean -DCMAKE_BUILD_TYPE=Release \
   -DCURVE_FX_NATIVE_TUNING=OFF -DCURVE_FX_ENABLE_IPO=OFF \
   -DCMAKE_PREFIX_PATH="$PWD/../twocrypto-cpp/_install" -DPOLICY_ID=report_lean \
   -DPOLICY_HEADER_PATH="$PWD/../twocrypto-cpp/include/pools/twocrypto_fx/policies/report_lean.hpp"
-cmake --build build/report-lean-live-20261019 --target arb_evaluator_f64 --parallel
+cmake --build build/report_lean --target arb_evaluator_f64 --parallel
+
 cd ../curve-fx-optimization
+uv run python scripts/data/rebuild_finalist_inputs.py
+uv run fxopt run configs/finalists/weth.toml --output runs/weth-finalist
 ```
 
-**3. Replay one cell with a full trace.** In the heatmap viewer, Shift-click a
-cell to replay it with YieldBasis (`active_2l`, cash x3) and plot price, fees,
-price_scale and YB growth; right-click replays it with YieldBasis off. From the
-shell, by ordinal (`(don * 128 + rpf) * 100 + slice` for top100; 637315 is the
-seed, slice 15):
+Each local grid has nine cells. The center, ordinal 4, uses the selected
+annual donation and reserved profit fraction (RPF). Every cell holds its
+RPF constant. The two axes vary by 1 basis point of donation and 0.25
+percentage points of RPF per step.
+
+| Config | Donation | RPF | LevAMM fee | Pool step limit |
+| --- | ---: | ---: | ---: | ---: |
+| [WETH](configs/finalists/weth.toml) | 0.90% | 43% | 1.4% | 50 bp |
+| [cbBTC](configs/finalists/cbbtc.toml) | 0.55% | 45% | 1.8% | 30 bp |
+| [WBTC](configs/finalists/wbtc.toml) | 0.85% | 48.75% | 1.8% | 30 bp |
+
+These grids apply the December pool limits to the March 2025–November 2026
+finalist tapes. WETH uses the controller's baseline throughout. For the
+November 13 grids set the BTC pool's `adjustment_step_max` to `0.005`,
+keeping the policy's step cap at `0.003`. Historical chain checkpoints
+supply their own pool settings. tBTC has no independent finalist market tape.
+
+For the four actor cases, cross `session.yb_self_touch` (false, true) with
+`candidate.defaults.pool.run.arb_report_offset` (2003 full, 3002 fresh).
+Copy each config into `configs/autoresearch/`, set a distinct run ID and
+output directory, and keep the grid axes identical for stacked heatmaps.
+For the 15 bootstrap windows, divide the full span into one, two, three,
+four and five equal parts. Run each part from a fresh pool with self-touch,
+menu 2003 and 14 prefunded days (`candidate.defaults.pool.initial_donation_days`).
+For exact historical results use the timestamps and candidate values from each
+saved run. The selected ordinals are WETH 89, cbBTC 1789 and WBTC 2184 on
+the November rounding grids, and 2123, 1283 and 2335 on the respective
+65 × 65 bootstrap grids.
+
+The grids model report choice and a keeper per simulated pool. All three BTC
+pools on Ethereum share one bank stream. The simulator samples the wrapper
+basis on delivery and models oracle refreshes. Live fees use the basis and
+crvUSD rate at the time of the swap. Treat the grid as a strategy simulation.
+
+## Inspect an arbitrage decision
 
 ```sh
-uv run fxopt shiftclick runs/top100-128x128-don01to35-rpf20to50-1638400-20261019 \
-  --ordinal 637315 --output runs/inspections/top100-637315
+uv run fxopt shiftclick runs/weth-finalist --ordinal 4 --actions --output runs/inspections/weth
+bash scripts/heatmap-yb.sh configs/finalists/weth.toml runs/weth-finalist
 ```
 
-Replay reads the inputs recorded in `run.json`; when those paths do not exist on
-this machine, it uses the same files in this workspace's repositories.
+For local grids run `fxopt run` first. The heatmap launchers open existing
+results or follow an already launched remote job.
 
-**4. Re-run cells locally with your own parameters.** `local` writes a config
-for this machine (no cluster placement): the chosen cell of a stage's run at the
-centre of its 3 x 3 donation x RPF neighbourhood, with any policy parameter
-(`base_fee`, `capture`, `fallback_fee`, `relax_time_s`, `fast_half_life_s`,
-`slow_half_life_s`, `trend_gate`, `step_cap`, `report_lifetime_s`),
-`donation_apy` or `reserved_profit_fraction` overridden. Nine pools take a few
-seconds; the result opens like any run, Shift-click included:
+Start with the effective inputs in the replay summary. Use the action log
+for individual fills and `--trace-interval 1` on short windows for every
+event. Shift-click runs the scalar cursor through the whole requested window.
+Grid summaries can stop early. Check the first differing action before
+comparing terminal yields.
 
-```sh
-uv run --no-sync python scripts/yb_lean_study.py local top100_128x128 637315 step_cap=0.004 report_lifetime_s=3600
-uv run fxopt run configs/autoresearch/local-top100_128x128-637315.toml --output runs/local-top100_128x128-637315
-bash scripts/hm-yb.sh configs/autoresearch/local-top100_128x128-637315.toml runs/local-top100_128x128-637315
-```
-
-For a larger local sweep, edit `[candidate.axes]` of that config (any
-`policy_params.N` or `pool.*` field, see below) and set `workers` to the
-machine's cores; a config without `[placement]` always runs locally.
-
-## Setup
-
-Use Python 3.12 and `uv`. Build the pool and harness first, then install this checkout:
-
-```sh
-cd /path/to/twocrypto-cpp
-uv sync --frozen --extra test
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build --parallel
-cmake --install build --prefix "$PWD/_install"
-
-cd /path/to/curve-fx-arb-harness
-cmake -S . -B build/native -DCMAKE_BUILD_TYPE=Release \
-  -DCMAKE_PREFIX_PATH=/path/to/twocrypto-cpp/_install
-cmake --build build/native --target arb_evaluator_f64 --parallel
-
-cmake -S . -B build/grid-dual-current -DCMAKE_BUILD_TYPE=Release \
-  -DCMAKE_PREFIX_PATH=/path/to/twocrypto-cpp/_install \
-  -DPOLICY_ID=yieldbasis_twocrypto_policy \
-  -DPOLICY_HEADER_PATH=/path/to/twocrypto-cpp/include/pools/twocrypto_fx/policies/yieldbasis.hpp
-cmake --build build/grid-dual-current \
-  --target arb_evaluator_f64 arb_evaluator_ld --parallel
-
-cd /path/to/curve-fx-optimization
-uv sync --frozen --group dev
-```
+For pool equalization against chain data, restore the native pool, policy
+and leveraged book together at a known block. Use a fresh checkpoint per
+decision to isolate sizing, or compare free runs with restarts at daily
+boundaries and liquidity changes to measure accumulated drift. The
+[harness protocol](../curve-fx-arb-harness/protocol/protocol_spec.md)
+describes checkpoints and per-candidate end times. Native arbitrage sizing
+also probes the point where scaled balances become equal.
 
 ## Prepared inputs and data workbench
 
 Selected candles, block tapes, and oracle feeds live in the local, Git-ignored
-[`data/`](data/README.md) beside small provenance manifests; only the legacy
-`candles.xz` archives, the keeper grids' ETH inputs and the finalist sources are
+`data/` beside small provenance manifests; only the legacy
+`candles.xz` archives, the original ETH inputs and the finalist sources are
 tracked, under Git LFS. Experiment
 TOMLs use relative paths into this collection or the sibling data workbench.
 Each selected input is checked against its adjacent `dataset.json`, and the
@@ -301,14 +270,14 @@ schema. Subsequent runs can omit preparation
 flags when the requested evaluator target and sources are already present.
 
 Evaluator builds select either native/no-policy behavior or one compiled
-policy, such as the `yieldbasis_twocrypto_policy` dual-EMA controller. Native manifests omit
+policy, such as `report_lean`. Native manifests omit
 `[compiled_policy]` and use `policy_params = []`. Compiled-policy grids declare
-the build input explicitly so `--rebuild` selects the dual-EMA header:
+the build input explicitly so `--rebuild` selects the report policy:
 
 ```toml
 [compiled_policy]
-id = "yieldbasis_twocrypto_policy"
-header = "../../../twocrypto-cpp/include/pools/twocrypto_fx/policies/yieldbasis.hpp"
+id = "report_lean"
+header = "../../../twocrypto-cpp/include/pools/twocrypto_fx/policies/report_lean.hpp"
 ```
 
 Select the header under `twocrypto-cpp/include/pools/twocrypto_fx/policies/` and
@@ -318,30 +287,14 @@ build inputs, not part of the installed pool library.
 The current research policy is `report_lean.hpp` (id `report_lean`): a report
 fee over a half-gap price-scale step. Its 9 parameters, in order: `base_fee`,
 `capture`, `fallback_fee`, `relax_time_s`, `fast_half_life_s`,
-`slow_half_life_s`, `trend_gate`, `step_cap`, `report_lifetime_s` (how long the
-EMAs observe a report; `-1` reproduces the 8-parameter runs, which replay on the
-evaluator `report-lean-20261016`). The report window, keeper and settle delay
+`slow_half_life_s`, `trend_gate`, `step_cap`, `report_lifetime_s` (0–14,400 seconds).
+The report window, keeper and settle delay
 are `pool.run` fields (`arb_report_offset`, `keeper_report`,
 `arb_settle_offset_s`); `keeper_report = 3` delivers the latest report hourly
 (`dustswap_freq_s`) or once it has moved the policy's fallback fee from the
 stored one. Report probabilities grid independently of the policy
 parameters, for example
 `"pool.run.arb_report_rate" = { start = 0.1, stop = 1.0, count = 10 }`.
-
-`scripts/yb_lean_study.py write|run|analyze [STAGE...]` writes, runs and ranks
-the report_lean keeper grids, 128 × 128 donation × RPF planes on the live pool
-settings (`ma_time` 865, step max 0.5%, donation share cap 10%), report
-lifetime 90 min and `keeper_report = 3`, evaluator `report-lean-live-20261019`:
-the top 100 slices (`top100_128x128`), the seed and its Nevergrad-polished
-slices (`ng_top13_128x128`) and a round-parameter 2 × 2
-(`clean_live_2x2_128x128`). Their configs are tracked in `configs/autoresearch/`
-and their runs in `runs/` (`results.npz` and `heatmap.png` in Git LFS); they
-read the ETH block tape and Pyth reports under `data/market/` (Git LFS). The
-2026-10-18 runs of these grids (8 parameters, the idle keeper, the old pool
-settings) are archived outside the repository.
-`scripts/nevergrad_12x12_cluster.py --output-dir runs/NEW` polishes one slice
-with Nevergrad on the blades (default config: the clean live 2 × 2); install its
-optional dependency once with `uv sync --group nevergrad`.
 
 Use blade f64 for broad discovery and x86-64 blade long double for production
 finalist ranking. Apple ARM `long double` has binary64 width, so local Mac replay
@@ -366,14 +319,14 @@ Masked panels exclude price divergence above 1500 bp (15%); they do not require
 positive yields. Shift-click defaults to `active_2l` and cash multiplier 3.
 Append heatmap options to override axes or thresholds while retaining the layout.
 
-For the report_lean keeper grids, `scripts/heatmap-pool-yb.sh` takes the same
+For the finalist grids, `scripts/heatmap-pool-yb.sh` takes the same
 arguments and shows four rows over donation × RPF: the pool ledger, price
 tracking with steady XCP growth (`xcp_apy_gm30/60/90`), and the masked YB yields
 (`yb_apy_masked`, `yb_apy_gm30/60/90_masked`), masked at 1000 bp maximum and
 100 bp final price difference:
 
 ```sh
-bash scripts/heatmap-pool-yb.sh configs/autoresearch/top100-128x128-don01to35-rpf20to50-1638400-20261019.toml runs/top100-128x128-don01to35-rpf20to50-1638400-20261019
+bash scripts/heatmap-pool-yb.sh configs/finalists/weth.toml runs/weth-finalist
 ```
 
 For standalone pool grids (`yb_mode = "off"`), `scripts/heatmap-pool.sh` takes the
@@ -476,20 +429,16 @@ the ranked value is then the star minimum and each price limit applies to the
 star maximum.
 Do not copy evaluator or pool code into this repository. Run outputs are
 ordinary local artifacts and can be inspected or plotted again without
-rebuilding the grid; only the keeper grids' runs are tracked.
+rebuilding the grid. Generated runs stay local.
 
 For a production run, fetch the published Git-LFS inputs required by the config:
 
 ```sh
 git lfs pull --include="data/market/btcusd/**"
-git lfs pull --include="data/market/binance/**,data/market/pyth/**,runs/**"  # the report_lean keeper grids
+git lfs pull --include="data/market/**"
 ```
 
-Use `fxopt` for runs, heatmaps, replay, and remote lifecycle. The small
-`scripts/` surface contains the heatmap launchers, the report_lean keeper-grid
-driver, the Nevergrad slice polisher, event fair-price feed generation, basin
-and blob analysis, and the cluster Python launcher;
-pool and evaluator implementation details stay in their sibling repositories.
+Use `fxopt` for runs, heatmaps, replay, and remote lifecycle. The scripts cover heatmaps, input preparation, basin and blob analysis, and cluster launch.
 
 Compiled policies can provide optional heatmap labels in parameter order:
 

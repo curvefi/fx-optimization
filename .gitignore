@@ -9,27 +9,13 @@ htmlcov/
 build/
 dist/
 *.egg-info/
-# Run artifacts stay local, except the kept report_lean grids (results.npz and heatmap.png in Git LFS).
-runs/*
-!runs/top100-128x128-don01to35-rpf20to50-1638400-20261019/
-!runs/nevergrad-top13-128x128-don01to35-rpf20to50-212992-20261019/
-!runs/clean-live-2x2-ema-relax-128x128-65536-20261019/
+runs/
 reports/
 .env
 .lake_cache/
-# Agent-generated search manifests are mutable workbench inputs. Completed runs
-# carry their resolved configuration and replay inputs in run.json. The keeper
-# grids written by scripts/yb_lean_study.py and their slice files stay tracked.
+# Keep scratch grids local. Reproducible examples live in configs/finalists.
 configs/autoresearch/*
 !configs/autoresearch/README.md
-!configs/autoresearch/top100-128x128-don01to35-rpf20to50-1638400-20261019.toml
-!configs/autoresearch/nevergrad-top13-128x128-don01to35-rpf20to50-212992-20261019.toml
-!configs/autoresearch/top100_slices_20261018.json
-!configs/autoresearch/nevergrad_top13_20261018.json
-!configs/autoresearch/clean-live-2x2-ema-relax-128x128-65536-20261019.toml
 .DS_Store
-# Keep local datasets and provenance untracked; the keeper grids' ETH tapes under data/market/binance/spot/blocks and
-# data/market/pyth/ethusd, and the finalist sources listed in data/market/finalist-inputs.json, are force-added (Git LFS).
-# scripts/data/rebuild_finalist_inputs.py writes the finalist inputs from those sources, untracked. Existing tracked files
-# are unaffected.
+# The source files in data/market/finalist-inputs.json are tracked. Rebuilt tapes stay local.
 /data/

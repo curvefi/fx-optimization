@@ -28,8 +28,8 @@ class ReplaySpec:
     evaluator_policy: Mapping[str, str | int]
 
 
-# The sibling repositories whose files a run's replay inputs name; WORKSPACE holds them side by side.
-_REPOSITORIES = ("curve-fx-optimization", "curve-fx-arb-harness", "twocrypto-cpp")
+# Runs can reference either a repository or the workspace's shared tape directory.
+_REPOSITORIES = ("curve-fx-optimization", "curve-fx-arb-harness", "twocrypto-cpp", "data")
 WORKSPACE = Path(__file__).resolve().parents[3]
 
 
